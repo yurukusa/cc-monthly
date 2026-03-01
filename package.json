@@ -1,0 +1,25 @@
+{
+  "name": "cc-monthly",
+  "version": "1.0.0",
+  "description": "Monthly Claude Code activity report. Hours, sessions, commits, lines, Ghost Days, week-by-week breakdown in Markdown.",
+  "type": "module",
+  "bin": {
+    "cc-monthly": "cli.mjs"
+  },
+  "keywords": [
+    "claude-code",
+    "ai",
+    "productivity",
+    "monthly-report",
+    "developer-tools"
+  ],
+  "author": "yurukusa",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yurukusa/cc-monthly"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
