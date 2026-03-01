@@ -68,7 +68,7 @@ Your monthly retrospective, auto-generated. Copy the Markdown output and paste i
 
 ## Part of cc-toolkit
 
-One of [35 free tools](https://yurukusa.github.io/cc-toolkit/) for understanding your Claude Code usage.
+One of [36 free tools](https://yurukusa.github.io/cc-toolkit/) for understanding your Claude Code usage.
 
 ## License
 
