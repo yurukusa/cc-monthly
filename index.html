@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cc-monthly — Monthly Claude Code Activity Report</title>
+  <meta name="description" content="Paste your cc-monthly --json output and visualize your monthly Claude Code activity.">
+  <meta property="og:title" content="cc-monthly — Monthly Claude Code Activity Report">
+  <meta property="og:description" content="See your weekly breakdown, top repos, and activity stats. Part of cc-toolkit.">
+  <meta property="og:url" content="https://yurukusa.github.io/cc-monthly/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="cc-monthly — How active was your Claude Code month?">
+  <meta name="twitter:description" content="Paste your --json output to visualize monthly activity and share your stats.">
+  <meta name="twitter:site" content="@yurukusa_dev">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #56d364;
+      --red: #f85149;
+      --cyan: #58d8f0;
+      --orange: #ffa657;
+      --purple: #bc8cff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+    .container { max-width: 800px; margin: 0 auto; padding: 40px 20px; }
+
+    header { text-align: center; margin-bottom: 40px; }
+    header h1 { font-size: 2.2rem; font-weight: 800; color: var(--purple); margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 1rem; }
+
+    .cmd-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 32px; font-family: monospace; font-size: 0.9rem; }
+    .cmd-box .comment { color: var(--muted); }
+    .cmd-box .cmd { color: var(--green); margin: 4px 0; }
+
+    /* Drop zone */
+    .paste-section { margin-bottom: 24px; }
+    .paste-section label { display: block; color: var(--muted); font-size: 0.82rem; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 8px; }
+    .drop-zone {
+      position: relative;
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      transition: border-color 0.2s;
+    }
+    .drop-zone.drag-over { border-color: var(--purple); }
+    textarea {
+      width: 100%; height: 160px;
+      background: transparent; color: var(--text);
+      border: none; border-radius: 10px;
+      padding: 14px; font-family: monospace; font-size: 0.82rem;
+      resize: vertical; outline: none;
+    }
+    textarea::placeholder { color: var(--muted); }
+    .drop-hint {
+      position: absolute; bottom: 10px; right: 14px;
+      font-size: 0.72rem; color: var(--muted); pointer-events: none;
+    }
+
+    .btn {
+      background: var(--purple); color: #000; font-weight: 700;
+      border: none; border-radius: 8px; padding: 10px 24px;
+      font-size: 0.9rem; cursor: pointer; width: 100%;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-secondary {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      font-weight: 600; border-radius: 8px; padding: 9px 20px;
+      font-size: 0.85rem; cursor: pointer; transition: border-color 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--purple); }
+
+    .error { color: var(--red); font-size: 0.85rem; margin-top: 8px; }
+
+    /* Card */
+    #card { display: none; }
+    .monthly-card {
+      background: linear-gradient(135deg, #0d1117 0%, #110d1a 100%);
+      border: 1px solid var(--purple); border-radius: 16px;
+      padding: 32px; margin-bottom: 24px;
+      box-shadow: 0 0 40px rgba(188,140,255,0.07);
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+    .card-title { font-size: 1.1rem; font-weight: 700; color: var(--purple); }
+    .card-sub { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+
+    .activity-badge {
+      border-radius: 6px; padding: 4px 10px;
+      font-size: 0.75rem; font-weight: 600;
+    }
+    .badge-high    { background: rgba(86,211,100,0.12); border: 1px solid rgba(86,211,100,0.35); color: var(--green); }
+    .badge-medium  { background: rgba(188,140,255,0.12); border: 1px solid rgba(188,140,255,0.35); color: var(--purple); }
+    .badge-low     { background: rgba(255,166,87,0.12); border: 1px solid rgba(255,166,87,0.35); color: var(--orange); }
+    .badge-ghost   { background: rgba(248,81,73,0.12); border: 1px solid rgba(248,81,73,0.35); color: var(--red); }
+
+    /* Summary cards grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 560px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .stat-num { font-size: 1.7rem; font-weight: 800; line-height: 1; }
+    .stat-num.purple { color: var(--purple); }
+    .stat-num.green  { color: var(--green); }
+    .stat-num.orange { color: var(--orange); }
+    .stat-num.cyan   { color: var(--cyan); }
+    .stat-num.red    { color: var(--red); }
+    .stat-num.muted  { color: var(--muted); }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-top: 5px; letter-spacing: 0.3px; }
+
+    .section-title { font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.5px; margin-bottom: 14px; }
+
+    /* Bar chart rows */
+    .chart-wrap { margin-bottom: 28px; }
+    .bar-row {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .bar-label {
+      font-family: monospace; font-size: 0.76rem; color: var(--muted);
+      min-width: 72px; white-space: nowrap;
+    }
+    .bar-bg {
+      flex: 1; background: var(--border); border-radius: 4px;
+      height: 20px; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+    .bar-fill.primary { background: linear-gradient(90deg, var(--purple), #7c6fff); }
+    .bar-fill.secondary { background: var(--purple); opacity: 0.55; }
+    .bar-fill.empty { background: var(--border); opacity: 0.3; width: 100% !important; }
+    .bar-fill.commits { background: linear-gradient(90deg, var(--cyan), var(--purple)); }
+    .bar-fill.commits-dim { background: var(--cyan); opacity: 0.5; }
+    .bar-val {
+      font-family: monospace; font-size: 0.75rem;
+      color: var(--muted); min-width: 80px; text-align: right;
+    }
+
+    /* Ghost days strip */
+    .ghost-strip {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+      margin-bottom: 20px;
+    }
+    .ghost-title { font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.5px; margin-bottom: 10px; }
+    .ghost-days-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ghost-day-chip {
+      background: rgba(248,81,73,0.08); border: 1px solid rgba(248,81,73,0.2);
+      color: var(--red); font-size: 0.7rem; font-family: monospace;
+      border-radius: 4px; padding: 2px 7px;
+    }
+    .ghost-empty { color: var(--green); font-size: 0.8rem; }
+
+    .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; flex-wrap: wrap; gap: 8px; }
+    .card-source { font-size: 0.72rem; color: var(--muted); }
+    .card-source a { color: var(--muted); text-decoration: none; }
+    .card-source a:hover { color: var(--purple); }
+
+    .share-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .demo-link { text-align: center; margin-top: 20px; }
+    .demo-link a { color: var(--muted); font-size: 0.82rem; text-decoration: none; }
+    .demo-link a:hover { color: var(--purple); }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>cc-monthly</h1>
+    <p>Monthly Claude Code Activity Report</p>
+  </header>
+
+  <div class="cmd-box">
+    <div class="comment"># Run this in your terminal, then paste the output below</div>
+    <div class="cmd">npx cc-monthly --json</div>
+    <div style="margin-top:10px;color:var(--muted);font-size:0.8rem;">Or: <span style="color:var(--text)">npx cc-monthly --month=2026-01 --json</span></div>
+  </div>
+
+  <div class="paste-section">
+    <label>▸ PASTE JSON OUTPUT HERE — or drop a .json file</label>
+    <div class="drop-zone" id="dropZone">
+      <textarea id="jsonInput" placeholder='{"version":"1.0.0","month":"2026-02","monthLabel":"February 2026","stats":{...},"topRepos":[...],"weeklyBreakdown":[...]}'></textarea>
+      <div class="drop-hint">drag &amp; drop .json</div>
+    </div>
+    <div id="errMsg" class="error"></div>
+  </div>
+
+  <button class="btn" onclick="renderCard()">Visualize my month →</button>
+
+  <div class="demo-link">
+    <a href="#" onclick="loadDemo(); return false;">▸ Load demo data (February 2026)</a>
+  </div>
+
+  <!-- Card output -->
+  <div id="card" style="margin-top:40px;">
+    <div class="monthly-card" id="monthlyCard">
+      <div class="card-header">
+        <div>
+          <div class="card-title" id="cardTitle">cc-monthly</div>
+          <div class="card-sub" id="cardSub">—</div>
+        </div>
+        <div class="activity-badge" id="activityBadge">—</div>
+      </div>
+
+      <!-- Summary stat cards -->
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <hr class="divider">
+
+      <!-- Weekly breakdown chart -->
+      <div class="section-title">▸ WEEKLY BREAKDOWN (hours)</div>
+      <div class="chart-wrap" id="weekChart"></div>
+
+      <hr class="divider">
+
+      <!-- Top repos chart -->
+      <div class="section-title" id="reposTitle">▸ TOP REPOS (commits)</div>
+      <div class="chart-wrap" id="repoChart"></div>
+
+      <hr class="divider">
+
+      <!-- Ghost days -->
+      <div class="ghost-strip" id="ghostStrip">
+        <div class="ghost-title">▸ GHOST DAYS (no activity)</div>
+        <div id="ghostDaysList"></div>
+      </div>
+
+      <div class="card-footer">
+        <div class="card-source">
+          <a href="https://yurukusa.github.io/cc-toolkit/" target="_blank">cc-toolkit</a>
+          · free tools for Claude Code
+        </div>
+      </div>
+    </div>
+
+    <div class="share-row">
+      <button class="btn-secondary" onclick="shareTwitter()">Share on X (Twitter)</button>
+      <button class="btn-secondary" onclick="copyUrl()">Copy share URL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEMO = {
+  "version": "1.0.0",
+  "month": "2026-02",
+  "monthLabel": "February 2026",
+  "generatedAt": "2026-03-01T00:00:00.000Z",
+  "stats": {
+    "totalHours": 23.2,
+    "totalSessions": 84,
+    "activeDays": 8,
+    "daysInMonth": 28,
+    "totalCommits": 529,
+    "totalInsertions": 383987,
+    "totalDeletions": 92535,
+    "netLines": 291452,
+    "activeRepos": 24,
+    "ghostDayCount": 19
+  },
+  "topRepos": [
+    {"name": "spell-cascade", "commits": 276, "netLines": 123400},
+    {"name": "nursery-shift", "commits": 65, "netLines": 33900},
+    {"name": "cc-toolkit", "commits": 58, "netLines": 28100},
+    {"name": "dung-azure-flame", "commits": 42, "netLines": 19200},
+    {"name": "vscode-review-ready", "commits": 37, "netLines": 11800}
+  ],
+  "ghostDays": [
+    "2026-02-01","2026-02-02","2026-02-03","2026-02-04","2026-02-05",
+    "2026-02-06","2026-02-07","2026-02-08","2026-02-09","2026-02-10",
+    "2026-02-11","2026-02-12","2026-02-13","2026-02-14","2026-02-15",
+    "2026-02-16","2026-02-17","2026-02-18","2026-02-19"
+  ],
+  "weeklyBreakdown": [
+    {"weekStart": "2026-02-02", "hours": 1.0, "sessions": 22, "commits": 28},
+    {"weekStart": "2026-02-09", "hours": 0.2, "sessions": 7,  "commits": 74},
+    {"weekStart": "2026-02-16", "hours": 17.3,"sessions": 39, "commits": 366},
+    {"weekStart": "2026-02-23", "hours": 4.8, "sessions": 16, "commits": 69}
+  ]
+};
+
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+function fmtNum(n) {
+  if (Math.abs(n) >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1000)    return (n / 1000).toFixed(0) + 'k';
+  return String(n);
+}
+
+function activityLevel(activePct) {
+  if (activePct >= 0.5) return { label: 'High Activity',   cls: 'badge-high' };
+  if (activePct >= 0.3) return { label: 'Medium Activity', cls: 'badge-medium' };
+  if (activePct >= 0.1) return { label: 'Low Activity',    cls: 'badge-low' };
+  return                        { label: 'Ghost Month',    cls: 'badge-ghost' };
+}
+
+function loadDemo() {
+  document.getElementById('jsonInput').value = JSON.stringify(DEMO, null, 2);
+  renderCard();
+}
+
+function renderCard() {
+  const raw = document.getElementById('jsonInput').value.trim();
+  const err = document.getElementById('errMsg');
+  err.textContent = '';
+
+  let data;
+  try { data = JSON.parse(raw); } catch (e) {
+    err.textContent = '✗ Invalid JSON. Make sure to copy the full output of: npx cc-monthly --json';
+    return;
+  }
+  if (!data.stats || !data.weeklyBreakdown) {
+    err.textContent = '✗ Unexpected format. Run: npx cc-monthly --json and paste the full output.';
+    return;
+  }
+
+  const { stats, topRepos, weeklyBreakdown, ghostDays } = data;
+  const monthLabel = data.monthLabel || data.month || 'this month';
+  const activePct  = stats.activeDays / (stats.daysInMonth || 30);
+
+  // Header
+  document.getElementById('cardTitle').textContent = 'cc-monthly';
+  document.getElementById('cardSub').textContent   = monthLabel;
+
+  // Activity badge
+  const { label: badgeLabel, cls: badgeCls } = activityLevel(activePct);
+  const badge = document.getElementById('activityBadge');
+  badge.textContent = badgeLabel;
+  badge.className   = 'activity-badge ' + badgeCls;
+
+  // Stats grid
+  const activeDaysPct = ((activePct) * 100).toFixed(0) + '%';
+  const netLinesStr   = stats.netLines  >= 0 ? '+' + fmtNum(stats.netLines)  : fmtNum(stats.netLines);
+  const statsItems = [
+    { num: stats.totalHours.toFixed(1) + 'h', label: 'active hours',    color: 'purple' },
+    { num: stats.totalSessions,                label: 'sessions',         color: 'green'  },
+    { num: activeDaysPct + ' (' + stats.activeDays + '/' + stats.daysInMonth + ')', label: 'active days', color: 'orange' },
+    { num: stats.totalCommits.toLocaleString(), label: 'commits',         color: 'cyan'   },
+    { num: netLinesStr,                         label: 'net lines',        color: stats.netLines >= 0 ? 'green' : 'red' },
+    { num: stats.ghostDayCount,                 label: 'ghost days',       color: stats.ghostDayCount > 15 ? 'red' : 'muted' },
+  ];
+  document.getElementById('statsGrid').innerHTML = statsItems.map(s => `
+    <div class="stat-card">
+      <div class="stat-num ${s.color}">${s.num}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>
+  `).join('');
+
+  // Weekly breakdown chart — hours as primary metric
+  const maxHours = Math.max(...weeklyBreakdown.map(w => w.hours), 0.1);
+  document.getElementById('weekChart').innerHTML = weeklyBreakdown.map((w, i) => {
+    const isPeak = w.hours === maxHours && w.hours > 0;
+    const pct    = w.hours > 0 ? Math.max(Math.ceil(w.hours / maxHours * 100), 2) : 0;
+    const fillCls= w.hours === 0 ? 'empty' : isPeak ? 'primary' : 'secondary';
+    const label  = w.hours > 0 ? w.hours.toFixed(1) + 'h · ' + w.commits + ' commits' : w.commits + ' commits (no session)';
+    return `
+      <div class="bar-row">
+        <div class="bar-label">${fmtDate(w.weekStart)}</div>
+        <div class="bar-bg">
+          <div class="bar-fill ${fillCls}" style="width:${w.hours > 0 ? pct : 30}%"></div>
+        </div>
+        <div class="bar-val">${w.hours > 0 ? w.hours.toFixed(1) + 'h' : '—h'}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Top repos chart — commits as metric
+  if (topRepos && topRepos.length > 0) {
+    document.getElementById('reposTitle').textContent =
+      '▸ TOP REPOS (commits) — ' + (stats.activeRepos || topRepos.length) + ' total';
+    const maxCommits = Math.max(...topRepos.map(r => r.commits), 1);
+    document.getElementById('repoChart').innerHTML = topRepos.map((r, i) => {
+      const pct    = Math.max(Math.ceil(r.commits / maxCommits * 100), 2);
+      const fillCls= i === 0 ? 'commits' : 'commits-dim';
+      return `
+        <div class="bar-row">
+          <div class="bar-label" style="min-width:110px;max-width:110px;overflow:hidden;text-overflow:ellipsis;" title="${r.name}">${r.name}</div>
+          <div class="bar-bg">
+            <div class="bar-fill ${fillCls}" style="width:${pct}%"></div>
+          </div>
+          <div class="bar-val">${r.commits} commits</div>
+        </div>
+      `;
+    }).join('');
+  } else {
+    document.getElementById('reposTitle').textContent = '▸ TOP REPOS';
+    document.getElementById('repoChart').innerHTML = '<div style="color:var(--muted);font-size:0.8rem;">No repo data available.</div>';
+  }
+
+  // Ghost days
+  const ghostList = document.getElementById('ghostDaysList');
+  if (!ghostDays || ghostDays.length === 0) {
+    ghostList.innerHTML = '<span class="ghost-empty">No ghost days — fully active month!</span>';
+  } else {
+    ghostList.innerHTML = `<div class="ghost-days-list">${ghostDays.map(d =>
+      `<span class="ghost-day-chip">${fmtDate(d)}</span>`
+    ).join('')}</div>`;
+  }
+
+  // Show card
+  document.getElementById('card').style.display = 'block';
+
+  // Encode to URL hash for sharing
+  window.location.hash = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+}
+
+function shareTwitter() {
+  const raw = document.getElementById('jsonInput').value.trim();
+  let data;
+  try { data = JSON.parse(raw); } catch { return; }
+  const { stats, monthLabel } = data;
+  const label = data.monthLabel || data.month || 'this month';
+  const activePct = ((stats.activeDays / (stats.daysInMonth || 30)) * 100).toFixed(0);
+  const netSign = stats.netLines >= 0 ? '+' : '';
+  const text =
+    `My Claude Code activity — ${label}:\n` +
+    `⏱ ${stats.totalHours.toFixed(1)}h active · ${stats.totalSessions} sessions\n` +
+    `📦 ${stats.totalCommits.toLocaleString()} commits across ${stats.activeRepos} repos\n` +
+    `📝 ${netSign}${fmtNum(stats.netLines)} net lines\n` +
+    `📅 ${activePct}% days active (${stats.activeDays}/${stats.daysInMonth})\n\ncc-monthly via @yurukusa_dev`;
+  const url = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent('https://yurukusa.github.io/cc-monthly/')}`;
+  window.open(url, '_blank');
+}
+
+function copyUrl() {
+  const url = window.location.href;
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = event.target;
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+}
+
+function fmtNum(n) {
+  if (Math.abs(n) >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (Math.abs(n) >= 1000)    return (n / 1000).toFixed(0) + 'k';
+  return String(n);
+}
+
+// Drag-and-drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file || !file.name.endsWith('.json')) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('jsonInput').value = ev.target.result;
+    renderCard();
+  };
+  reader.readAsText(file);
+});
+
+// Load from URL hash on page load
+window.addEventListener('load', () => {
+  const hash = window.location.hash.slice(1);
+  if (!hash) return;
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(hash))));
+    document.getElementById('jsonInput').value = JSON.stringify(data, null, 2);
+    renderCard();
+  } catch (e) { /* invalid hash, ignore */ }
+});
+</script>
+</body>
+</html>
